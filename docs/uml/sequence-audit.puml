@@ -1,0 +1,33 @@
+@startuml sequence-audit
+title Audit d'une agence
+autonumber
+
+actor "Auditeur" as Auditeur
+participant AgenceController
+participant AuditService
+participant AgenceRepository
+participant "agence : Agence" as Agence
+
+Auditeur -> AgenceController : GET /api/agences/{id}/audit
+AgenceController -> AuditService : auditer(id)
+activate AuditService
+AuditService -> AgenceRepository : findById(id)
+AgenceRepository --> AuditService : agence (ou 404)
+AuditService -> Agence : getConseillers()
+Agence --> AuditService : conseillers et leurs clients
+
+loop chaque conseiller de l'agence
+  loop chaque client actif du conseiller
+    loop compte courant et compte épargne
+      alt solde < -5 000 €
+        AuditService -> AuditService : ajouter CompteEnAlerte\n(numéro, titulaire, solde)
+      end
+    end
+  end
+end
+
+AuditService --> AgenceController : AuditResultat\n(conforme = aucune alerte)
+deactivate AuditService
+AgenceController --> Auditeur : 200 OK
+
+@enduml

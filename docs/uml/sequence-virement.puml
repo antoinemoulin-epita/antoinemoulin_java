@@ -1,0 +1,42 @@
+@startuml sequence-virement
+title Virement compte à compte
+autonumber
+
+actor "Conseiller" as Conseiller
+participant VirementController
+participant VirementService
+participant CompteRepository
+participant "source : Compte" as Source
+participant "destination : Compte" as Destination
+
+Conseiller -> VirementController : POST /api/virements\n{compteSource, compteDestination, montant}
+note right of VirementController : @Valid : montant > 0 (sinon 400)
+VirementController -> VirementService : virer(source, destination, montant)
+activate VirementService
+note right of VirementService : @Transactional : tout ou rien
+
+alt source = destination
+  VirementService --> VirementController : OperationRefuseeException
+  VirementController --> Conseiller : 422
+else comptes différents
+  VirementService -> CompteRepository : findById(source)
+  CompteRepository --> VirementService : source (ou 404)
+  VirementService -> CompteRepository : findById(destination)
+  CompteRepository --> VirementService : destination (ou 404)
+
+  VirementService -> Source : debiter(montant)
+  alt solde - montant < soldeMinimum()
+    Source --> VirementService : OperationRefuseeException
+    note over VirementService : rollback : aucun solde modifié
+    VirementService --> VirementController : exception
+    VirementController --> Conseiller : 422 « Provision insuffisante »
+  else provision suffisante
+    VirementService -> Destination : crediter(montant)
+    VirementService --> VirementController : VirementEffectue
+    note over VirementService : commit des deux soldes
+    VirementController --> Conseiller : 200 OK
+  end
+end
+deactivate VirementService
+
+@enduml

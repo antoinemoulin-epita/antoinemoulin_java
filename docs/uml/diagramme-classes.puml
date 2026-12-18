@@ -1,0 +1,109 @@
+@startuml diagramme-classes
+title ProxiBanqueSI : diagramme de classes
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+hide empty members
+
+package "service" {
+  class ClientService {
+    + creer(demande : NouveauClient) : ClientResponse
+    + lire(id : Long) : ClientResponse
+    + modifier(id : Long, c : CoordonneesClient) : ClientResponse
+    + supprimer(id : Long)
+  }
+  class VirementService {
+    + virer(source : String, destination : String, montant : BigDecimal) : VirementEffectue
+  }
+  class AuditService {
+    + {static} SEUIL_PARTICULIER : BigDecimal = -5000
+    + auditer(agenceId : String) : AuditResultat
+  }
+  class SimulationCreditService {
+    + simuler(demande : SimulationCreditRequest) : SimulationCreditResultat
+  }
+}
+
+package "entity" {
+  abstract class Personne {
+    - id : Long
+    - nom : String
+    - prenom : String
+    + nomComplet() : String
+  }
+
+  class Agence {
+    - id : String {5 car. alphanumériques}
+    - dateCreation : LocalDate
+    + ajouterConseiller(c : Conseiller) : Conseiller
+  }
+
+  class Gerant
+
+  class Conseiller {
+    + {static} MAX_CLIENTS : int = 10
+    + ajouterClient(c : Client)
+    + nombreDeClientsActifs() : long
+  }
+
+  class Client {
+    - adresse : String
+    - codePostal : String
+    - ville : String
+    - telephone : String
+    - actif : boolean = true
+    + ouvrirCompteCourant(solde, decouvert) : CompteCourant
+    + ouvrirCompteEpargne(solde) : CompteEpargne
+    + ajouterCarte(type : TypeCarte) : Carte
+    + modifierCoordonnees(...)
+    + desactiver()
+  }
+
+  abstract class Compte {
+    - numero : String
+    - solde : BigDecimal
+    - dateOuverture : LocalDate
+    + debiter(montant : BigDecimal)
+    + crediter(montant : BigDecimal)
+    + {abstract} soldeMinimum() : BigDecimal
+  }
+
+  class CompteCourant {
+    - decouvertAutorise : BigDecimal = 1000
+    + soldeMinimum() : BigDecimal = -decouvertAutorise
+  }
+
+  class CompteEpargne {
+    - taux : BigDecimal = 0.03
+    + soldeMinimum() : BigDecimal = 0
+  }
+
+  class Carte {
+    - type : TypeCarte
+    - active : boolean = true
+  }
+
+  enum TypeCarte {
+    VISA_ELECTRON
+    VISA_PREMIER
+  }
+}
+
+Personne <|-- Gerant
+Personne <|-- Conseiller
+Personne <|-- Client
+Compte <|-- CompteCourant
+Compte <|-- CompteEpargne
+
+Agence "1" *-- "1" Gerant : dirigée par >
+Agence "1" o-- "1..*" Conseiller : emploie >
+Conseiller "1" --> "0..10" Client : suit >
+Client "1" *-- "0..1" CompteCourant
+Client "1" *-- "0..1" CompteEpargne
+Client "1" *-- "0..*" Carte : possède >
+Carte --> TypeCarte
+
+ClientService ..> Client
+VirementService ..> Compte
+AuditService ..> Agence
+
+@enduml
